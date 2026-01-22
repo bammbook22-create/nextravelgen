@@ -1,0 +1,17 @@
+// app/page.tsx
+export default function Home() {
+  return (
+    <div style={{ padding: 50, fontFamily: 'Arial' }}>
+      <h1>✅ NexTravelGen - Hotelbeds APItude</h1>
+      <p><strong>Status:</strong> Déployé et prêt pour certification</p>
+      <hr />
+      <h3>Endpoints API :</h3>
+      <ul>
+        <li><a href="/api/hotelbeds/availability">/api/hotelbeds/availability</a></li>
+        <li><a href="/api/hotelbeds/checkrate">/api/hotelbeds/checkrate</a></li>
+        <li><a href="/api/hotelbeds/booking">/api/hotelbeds/booking</a></li>
+      </ul>
+      <p>🎯 <strong>Application certifiable Hotelbeds</strong></p>
+    </div>
+  )
+}
