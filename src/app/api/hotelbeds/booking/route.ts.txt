@@ -1,0 +1,71 @@
+/** 
+ * Route API Next.js - Booking Hotelbeds
+ * 
+ * POST /api/hotelbeds/booking
+ * 
+ * Body: HBBookingRequest
+ * Headers: X-Search-Id (obligatoire), X-Rate-Type (optionnel)
+ * Response: { success: boolean, data: HBBookingResponse, bookingReference: string }
+ */
+
+import { NextRequest, NextResponse } from 'next/server';
+import { bookingService } from '@/lib/hotelbeds/services/bookingService';
+import { HBBookingRequest } from '@/lib/hotelbeds/types/booking';
+
+export async function POST(request: NextRequest) {
+  try {
+    // Vérification du searchId (obligatoire)
+    const searchId = request.headers.get('X-Search-Id');
+    if (!searchId) {
+      return NextResponse.json({
+        success: false,
+        error: 'X-Search-Id header is required'
+      }, { status: 400 });
+    }
+
+    // Récupération du body
+    const body = await request.json() as HBBookingRequest;
+    
+    // Récupération du rateType depuis l'header
+    const rateType = request.headers.get('X-Rate-Type') as 'BOOKABLE' | 'RECHECK' | undefined;
+
+    // Appel du service
+    const result = await bookingService.createBooking(body, searchId, rateType);
+
+    // Réponse
+    return NextResponse.json({
+      success: true,
+      data: result.data,
+      searchId: result.searchId,
+      bookingReference: result.bookingReference,
+      message: 'Booking confirmed successfully'
+    }, {
+      status: 200,
+      headers: {
+        'X-Search-Id': result.searchId,
+        'X-Booking-Reference': result.bookingReference
+      }
+    });
+
+  } catch (error: any) {
+    console.error('Booking API Error:', error);
+
+    return NextResponse.json({
+      success: false,
+      error: error.message || 'Internal server error'
+    }, {
+      status: error.message.includes('Workflow violation') ? 400 : 
+              error.message.includes('Invalid request') ? 400 : 500
+    });
+  }
+}
+
+export async function GET() {
+  return NextResponse.json({
+    message: 'Use POST method for booking',
+    endpoint: '/api/hotelbeds/booking',
+    method: 'POST',
+    required_headers: ['X-Search-Id'],
+    required_body_fields: ['holder.name', 'holder.surname', 'rooms[0].rateKey']
+  }, { status: 200 });
+}

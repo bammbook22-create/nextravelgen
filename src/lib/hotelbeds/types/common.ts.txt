@@ -1,0 +1,16 @@
+/** 
+ * Types communs pour l'intégration Hotelbeds
+ */
+export type SourceMarket = 'US' | 'ES' | 'FR' | 'GB' | 'DE' | 'IT' | string;
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  searchId?: string;
+}
+
+export interface HotelbedsError {
+  code: string;
+  message: string;
+}

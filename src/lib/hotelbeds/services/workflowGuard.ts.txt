@@ -1,0 +1,113 @@
+import { WorkflowStore, WorkflowStep, WorkflowState } from "./workflowStore";
+
+/** 
+ * WorkflowGuard - Protection du workflow Hotelbeds
+ * 
+ * Règles strictes :
+ * 1. Availability → CheckRate (si RECHECK) → Booking
+ * 2. Bloque CheckRate sans Availability
+ * 3. Bloque Booking sans Availability
+ * 4. Bloque Booking si CheckRate requis mais non fait
+ * 5. Bloque CheckRate avec rateType === "BOOKABLE"
+ * 6. Bloque nouvelle Availability après sélection d'un rate
+ */
+
+export class WorkflowGuard {
+  private workflowStore: WorkflowStore;
+
+  constructor() {
+    this.workflowStore = WorkflowStore.getInstance();
+  }
+
+  // Vérifie si Availability est autorisée
+  canPerformAvailability(searchId?: string): { allowed: boolean; reason?: string } {
+    const state = this.workflowStore.getState(searchId);
+    
+    // Si un rate a déjà été sélectionné, bloquer nouvelle Availability
+    if (state?.selectedRateKey) {
+      return {
+        allowed: false,
+        reason: 'Nouvelle Availability interdite après sélection d\'un rate. Créez un nouveau searchId.'
+      };
+    }
+    
+    return { allowed: true };
+  }
+
+  // Vérifie si CheckRate est autorisé
+  canPerformCheckRate(searchId: string, rateType?: string): { allowed: boolean; reason?: string } {
+    const state = this.workflowStore.getState(searchId);
+    
+    if (!state) {
+      return {
+        allowed: false,
+        reason: 'CheckRate interdit : Availability non effectuée au préalable'
+      };
+    }
+    
+    // CheckRate uniquement si rateType === "RECHECK"
+    if (rateType && rateType !== 'RECHECK') {
+      return {
+        allowed: false,
+        reason: 'CheckRate interdit : rateType doit être "RECHECK"'
+      };
+    }
+    
+    // Vérifie qu'on vient bien d'Availability
+    if (state.lastStep !== WorkflowStep.AVAILABILITY) {
+      return {
+        allowed: false,
+        reason: 'CheckRate interdit : workflow incorrect'
+      };
+    }
+    
+    return { allowed: true };
+  }
+
+  // Vérifie si Booking est autorisé
+  canPerformBooking(searchId: string, rateType?: string): { allowed: boolean; reason?: string } {
+    const state = this.workflowStore.getState(searchId);
+    
+    if (!state) {
+      return {
+        allowed: false,
+        reason: 'Booking interdit : Availability non effectuée au préalable'
+      };
+    }
+    
+    // Si rateType === "RECHECK", CheckRate doit avoir été fait
+    if (rateType === 'RECHECK' && state.lastStep !== WorkflowStep.CHECK_RATE) {
+      return {
+        allowed: false,
+        reason: 'Booking interdit : CheckRate requis pour ce rateType (RECHECK)'
+      };
+    }
+    
+    // Si rateType === "BOOKABLE", on peut booker directement
+    if (rateType === 'BOOKABLE' && state.lastStep !== WorkflowStep.AVAILABILITY) {
+      return {
+        allowed: false,
+        reason: 'Booking interdit : workflow incorrect'
+      };
+    }
+    
+    return { allowed: true };
+  }
+
+  // Marque une étape comme effectuée
+  markStepComplete(searchId: string, step: WorkflowStep, data?: any) {
+    this.workflowStore.updateState(searchId, {
+      lastStep: step,
+      lastStepTime: Date.now(),
+      ...data
+    });
+  }
+
+  // Génère un nouveau searchId
+  generateSearchId(): string {
+    return `search_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+}
+
+// Export singleton
+export const workflowGuard = new WorkflowGuard();

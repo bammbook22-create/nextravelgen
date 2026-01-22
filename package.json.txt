@@ -1,0 +1,25 @@
+{
+  "name": "nextravelgen",
+  "version": "1.0.0",
+  "description": "Application Next.js avec intégration Hotelbeds APItude certifiée",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "^14.0.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "axios": "^1.6.0",
+    "crypto-js": "^4.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "typescript": "^5.0.0",
+    "@types/crypto-js": "^4.2.0"
+  }
+}

@@ -1,0 +1,100 @@
+/** 
+ * Types pour l'API Booking Hotelbeds
+ */
+export interface HBBookingHolder {
+  name: string;
+  surname: string;
+  email?: string;
+  phone?: string;
+}
+
+export interface BookingRequest {
+  holder: HBBookingHolder;
+  rooms: Array<{
+    rateKey: string;
+    paxes: Array<{
+      type: "AD" | "CH";
+      age?: number;
+      name?: string;
+      surname?: string;
+    }>;
+  }>;
+  clientReference?: string;
+  [key: string]: unknown; // tolère futurs champs
+}
+
+export interface HBBookingResponse {
+  booking: {
+    reference: string;
+    cancellationReference?: string;
+    clientReference: string;
+    price: {
+      currency: string;
+      binding: boolean;
+      net: string;
+      gross: string;
+      exchange: {
+        currency: string;
+        rate: number;
+      };
+    };
+    hotel: {
+      checkIn: string;
+      checkOut: string;
+      code: string;
+      name: string;
+      categoryCode: string;
+      categoryName: string;
+      destinationCode: string;
+      destinationName: string;
+      zoneCode: string;
+      zoneName: string;
+      latitude: string;
+      longitude: string;
+      rooms: Array<{
+        code: string;
+        name: string;
+        rates: Array<{
+          rateKey: string;
+          rateClass: string;
+          rateType: string;
+          net: string;
+          discount?: number;
+          discountPCT?: number;
+          sellingRate?: number;
+          hotelSellingRate?: number;
+          amount: number;
+          hotelCurrency: string;
+          hotelMandatory: boolean;
+          allotment: number;
+          commission: number;
+          commissionVAT: number;
+          commissionPCT: number;
+          cost: {
+            amount: number;
+            currency: string;
+          };
+          rateCommentsId: string;
+          rateComments: string;
+          paymentType: string;
+          packaging: boolean;
+          boardCode: string;
+          boardName: string;
+        }>;
+        paxes: Array<{
+          roomId: number;
+          type: string;
+          age: number;
+          name: string;
+          surname: string;
+        }>;
+      }>;
+    };
+    remark?: string;
+    status: "CONFIRMED" | "CANCELLED" | "PENDING";
+    invoiceCompany?: {
+      code: string;
+      registrationNumber: string;
+    };
+  };
+}

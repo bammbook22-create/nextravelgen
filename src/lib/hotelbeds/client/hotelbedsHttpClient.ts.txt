@@ -1,0 +1,94 @@
+/** 
+ * Client HTTP Hotelbeds APItude
+ * 
+ * Implémente :
+ * - Signature X-Signature = SHA256(apiKey + secret + timestamp)
+ * - Headers requis : Api-Key, X-Signature, Accept-Encoding: gzip
+ * - Timeouts configurés
+ */
+
+import axios, { AxiosInstance, AxiosRequestConfig } from 'axios';
+import CryptoJS from 'crypto-js';
+import { hotelbedsConfig } from '@/config/hotelbedsConfig';
+
+export class HotelbedsHttpClient {
+  private client: AxiosInstance;
+
+  constructor() {
+    this.client = axios.create({
+      baseURL: hotelbedsConfig.baseUrl,
+      timeout: 30000, // 30s pour Availability/CheckRate
+      headers: {
+        'Accept': 'application/json',
+        'Accept-Encoding': 'gzip',
+        'Content-Type': 'application/json',
+      },
+    });
+
+    // Intercepteur pour ajouter l'authentification
+    this.client.interceptors.request.use((config) => {
+      const timestamp = Math.floor(Date.now() / 1000);
+      const signature = CryptoJS.SHA256(
+        hotelbedsConfig.apiKey + hotelbedsConfig.secret + timestamp
+      ).toString(CryptoJS.enc.Hex);
+
+      config.headers = {
+        ...config.headers,
+        'Api-Key': hotelbedsConfig.apiKey,
+        'X-Signature': signature,
+      };
+
+      return config;
+    });
+  }
+
+  async post<T>(endpoint: string, data: any, timeout?: number): Promise<T> {
+    try {
+      hotelbedsConfig.validateConfig();
+
+      const config: AxiosRequestConfig = {};
+      if (timeout) {
+        config.timeout = timeout;
+      }
+
+      // Timeout spécifique pour Booking
+      if (endpoint.includes('/booking')) {
+        config.timeout = 60000; // 60s pour Booking
+      }
+
+      const response = await this.client.post<T>(endpoint, data, config);
+      return response.data;
+    } catch (error: any) {
+      if (axios.isAxiosError(error)) {
+        throw new Error(
+          `Hotelbeds API Error (${error.response?.status}): ${error.response?.data?.error?.message || error.message}`
+        );
+      }
+      throw error;
+    }
+  }
+
+  async get<T>(endpoint: string, timeout?: number): Promise<T> {
+    try {
+      hotelbedsConfig.validateConfig();
+
+      const config: AxiosRequestConfig = {};
+      if (timeout) {
+        config.timeout = timeout;
+      }
+
+      const response = await this.client.get<T>(endpoint, config);
+      return response.data;
+    } catch (error: any) {
+      if (axios.isAxiosError(error)) {
+        throw new Error(
+          `Hotelbeds API Error (${error.response?.status}): ${error.response?.data?.error?.message || error.message}`
+        );
+      }
+      throw error;
+    }
+  }
+}
+
+// Export singleton
+export const hotelbedsHttpClient = new HotelbedsHttpClient();

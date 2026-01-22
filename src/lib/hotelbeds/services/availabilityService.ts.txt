@@ -1,0 +1,119 @@
+import { hotelbedsHttpClient } from "../client/hotelbedsHttpClient";
+import { HBAvailabilityRequest, HBAvailabilityResponse } from "../types/availability";
+import { WorkflowGuard } from "./workflowGuard";
+
+/** 
+ * Service Availability Hotelbeds
+ * 
+ * Valide :
+ * - hotels ET destination ne peuvent pas coexister
+ * - Limite 2000 hôtels
+ * - sourceMarket obligatoire
+ */
+
+export class AvailabilityService {
+  private workflowGuard: WorkflowGuard;
+
+  constructor() {
+    this.workflowGuard = new WorkflowGuard();
+  }
+
+  async searchAvailability(
+    request: HBAvailabilityRequest,
+    searchId?: string
+  ): Promise<{ 
+    data: HBAvailabilityResponse; 
+    searchId: string;
+    rateKeys: string[];
+  }> {
+    // Validation des règles business
+    this.validateRequest(request);
+
+    // Vérification du workflow
+    const workflowCheck = this.workflowGuard.canPerformAvailability(searchId);
+    if (!workflowCheck.allowed) {
+      throw new Error(`Workflow violation: ${workflowCheck.reason}`);
+    }
+
+    // Génération du searchId si non fourni
+    const finalSearchId = searchId || this.workflowGuard.generateSearchId();
+
+    // Transformation de la requête au format Hotelbeds
+    const hotelbedsRequest = this.transformRequest(request);
+
+    // Appel à l'API Hotelbeds
+    const response = await hotelbedsHttpClient.post<HBAvailabilityResponse>(
+      '/hotel-api/1.0/hotels',
+      hotelbedsRequest,
+      30000 // 30s timeout
+    );
+
+    // Extraction des rateKeys
+    const rateKeys = this.extractRateKeys(response);
+
+    // Mise à jour du workflow
+    this.workflowGuard.markStepComplete(finalSearchId, 'availability' as any, {
+      selectedRateKey: undefined,
+      selectedRateType: undefined,
+      availabilityData: response
+    });
+
+    return {
+      data: response,
+      searchId: finalSearchId,
+      rateKeys
+    };
+  }
+
+  private validateRequest(request: HBAvailabilityRequest): void {
+    // Vérifie que hotels et destination ne coexistent pas
+    if (request.hotels && request.destination) {
+      throw new Error('Invalid request: hotels and destination cannot coexist');
+    }
+
+    // Vérifie la limite de 2000 hôtels
+    if (request.hotels?.hotel && request.hotels.hotel.length > 2000) {
+      throw new Error('Invalid request: maximum 2000 hotels allowed');
+    }
+
+    // Vérifie sourceMarket
+    if (!request.sourceMarket) {
+      request.sourceMarket = 'US'; // Valeur par défaut
+    }
+  }
+
+  private transformRequest(request: HBAvailabilityRequest): any {
+    return {
+      stay: {
+        checkIn: request.checkIn,
+        checkOut: request.checkOut
+      },
+      occupancies: request.occupancies.map(occ => ({
+        rooms: occ.rooms,
+        adults: occ.adults,
+        children: occ.children || 0,
+        ...(occ.paxes && { paxes: occ.paxes })
+      })),
+      ...(request.hotels && { hotels: request.hotels }),
+      ...(request.destination && { destination: request.destination }),
+      sourceMarket: request.sourceMarket || 'US'
+    };
+  }
+
+  private extractRateKeys(response: HBAvailabilityResponse): string[] {
+    const rateKeys: string[] = [];
+    
+    response.hotels.hotels.forEach(hotel => {
+      hotel.rooms.forEach(room => {
+        room.rates.forEach(rate => {
+          rateKeys.push(rate.rateKey);
+        });
+      });
+    });
+    
+    return rateKeys;
+  }
+}
+
+// Export singleton
+export const availabilityService = new AvailabilityService();

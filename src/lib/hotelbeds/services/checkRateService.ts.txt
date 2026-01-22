@@ -1,0 +1,77 @@
+import { hotelbedsHttpClient } from "../client/hotelbedsHttpClient";
+import { HBCheckRateRequest, HBCheckRateResponse } from "../types/checkRate";
+import { WorkflowGuard } from "./workflowGuard";
+
+/** 
+ * Service CheckRate Hotelbeds
+ * 
+ * Règles :
+ * - Appel uniquement si rateType === "RECHECK"
+ * - Maximum 10 rateKeys par appel
+ * - Validation workflow stricte
+ */
+
+export class CheckRateService {
+  private workflowGuard: WorkflowGuard;
+
+  constructor() {
+    this.workflowGuard = new WorkflowGuard();
+  }
+
+  async checkRates(
+    request: HBCheckRateRequest,
+    searchId: string,
+    rateType?: string
+  ): Promise<{
+    data: HBCheckRateResponse;
+    searchId: string;
+  }> {
+    // Validation
+    this.validateRequest(request);
+
+    // Vérification du workflow
+    const workflowCheck = this.workflowGuard.canPerformCheckRate(searchId, rateType);
+    if (!workflowCheck.allowed) {
+      throw new Error(`Workflow violation: ${workflowCheck.reason}`);
+    }
+
+    // Appel à l'API Hotelbeds
+    const response = await hotelbedsHttpClient.post<HBCheckRateResponse>(
+      '/hotel-api/1.0/checkrates',
+      request,
+      30000 // 30s timeout
+    );
+
+    // Mise à jour du workflow
+    this.workflowGuard.markStepComplete(searchId, 'check_rate' as any, {
+      selectedRateKey: request.rooms[0]?.rateKey,
+      selectedRateType: 'RECHECK'
+    });
+
+    return {
+      data: response,
+      searchId
+    };
+  }
+
+  private validateRequest(request: HBCheckRateRequest): void {
+    // Vérifie le nombre de rateKeys (max 10)
+    if (!request.rooms || request.rooms.length === 0) {
+      throw new Error('Invalid request: at least one rateKey required');
+    }
+
+    if (request.rooms.length > 10) {
+      throw new Error('Invalid request: maximum 10 rateKeys allowed');
+    }
+
+    // Vérifie que chaque rateKey est valide
+    request.rooms.forEach((room, index) => {
+      if (!room.rateKey || typeof room.rateKey !== 'string') {
+        throw new Error(`Invalid request: rateKey at index ${index} is invalid`);
+      }
+    });
+  }
+}
+
+// Export singleton
+export const checkRateService = new CheckRateService();

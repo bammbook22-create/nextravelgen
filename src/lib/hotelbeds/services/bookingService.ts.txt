@@ -1,0 +1,84 @@
+import { hotelbedsHttpClient } from "../client/hotelbedsHttpClient";
+import { HBBookingRequest, HBBookingResponse } from "../types/booking";
+import { WorkflowGuard } from "./workflowGuard";
+
+/** 
+ * Service Booking Hotelbeds
+ * 
+ * Valide :
+ * - Workflow strict Availability → (CheckRate si RECHECK) → Booking
+ * - Données du holder obligatoires
+ */
+
+export class BookingService {
+  private workflowGuard: WorkflowGuard;
+
+  constructor() {
+    this.workflowGuard = new WorkflowGuard();
+  }
+
+  async createBooking(
+    request: HBBookingRequest,
+    searchId: string,
+    rateType?: string
+  ): Promise<{
+    data: HBBookingResponse;
+    searchId: string;
+    bookingReference: string;
+  }> {
+    // Validation
+    this.validateRequest(request);
+
+    // Vérification du workflow
+    const workflowCheck = this.workflowGuard.canPerformBooking(searchId, rateType);
+    if (!workflowCheck.allowed) {
+      throw new Error(`Workflow violation: ${workflowCheck.reason}`);
+    }
+
+    // Appel à l'API Hotelbeds
+    const response = await hotelbedsHttpClient.post<HBBookingResponse>(
+      '/hotel-api/1.0/bookings',
+      request,
+      60000 // 60s timeout pour Booking
+    );
+
+    // Mise à jour du workflow (booking final, on peut nettoyer)
+    this.workflowGuard.markStepComplete(searchId, 'booking' as any);
+
+    return {
+      data: response,
+      searchId,
+      bookingReference: response.booking.reference
+    };
+  }
+
+  private validateRequest(request: HBBookingRequest): void {
+    // Vérifie le holder
+    if (!request.holder) {
+      throw new Error('Invalid request: booking holder is required');
+    }
+
+    if (!request.holder.name || !request.holder.surname) {
+      throw new Error('Invalid request: holder name and surname are required');
+    }
+
+    // Vérifie les rooms
+    if (!request.rooms || request.rooms.length === 0) {
+      throw new Error('Invalid request: at least one room required');
+    }
+
+    // Vérifie les rateKeys
+    request.rooms.forEach((room, index) => {
+      if (!room.rateKey) {
+        throw new Error(`Invalid request: room at index ${index} has no rateKey`);
+      }
+
+      if (!room.paxes || room.paxes.length === 0) {
+        throw new Error(`Invalid request: room at index ${index} has no paxes`);
+      }
+    });
+  }
+}
+
+// Export singleton
+export const bookingService = new BookingService();

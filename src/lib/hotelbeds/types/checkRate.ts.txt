@@ -1,0 +1,43 @@
+export interface HBCheckRateRequest {
+  rooms: Array<{
+    rateKey: string;
+  }>;
+  [key: string]: unknown; // Non-breaking: tolère futurs champs
+}
+
+export interface HBCheckRateResponse {
+  hotels: {
+    checkRate: Array<{
+      rateKey: string;
+      rateType: "BOOKABLE" | "RECHECK";
+      net: string;
+      sellingRate: string;
+      hotelMandatory?: boolean;
+      allotment?: number;
+      rateCommentsId?: string;
+      paymentType: "AT_WEB" | "AT_HOTEL";
+      packaging?: boolean;
+      boardCode: string;
+      boardName?: string;
+      cancellationPolicies?: CancellationPolicy[];
+      taxes?: Tax[];
+      rooms?: number;
+      adults?: number;
+      children?: number;
+      promotion?: boolean;
+    }>;
+  };
+}
+
+interface CancellationPolicy {
+  amount: string;
+  from: string;
+}
+
+interface Tax {
+  included: boolean;
+  amount: string;
+  currency: string;
+  clientAmount: string;
+  clientCurrency: string;
+}

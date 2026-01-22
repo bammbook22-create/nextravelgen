@@ -1,0 +1,91 @@
+/** 
+ * WorkflowStore - Stockage en mémoire du workflow
+ */
+
+export enum WorkflowStep {
+  AVAILABILITY = 'availability',
+  CHECK_RATE = 'check_rate',
+  BOOKING = 'booking'
+}
+
+export interface WorkflowState {
+  searchId: string;
+  lastStep: WorkflowStep | null;
+  lastStepTime: number | null;
+  selectedRateKey?: string;
+  selectedRateType?: 'BOOKABLE' | 'RECHECK';
+  availabilityData?: any;
+}
+
+export class WorkflowStore {
+  private static instance: WorkflowStore;
+  private states: Map<string, WorkflowState>;
+  private readonly TTL = 30 * 60 * 1000; // 30 minutes
+
+  private constructor() {
+    this.states = new Map();
+    this.cleanupInterval();
+  }
+
+  static getInstance(): WorkflowStore {
+    if (!WorkflowStore.instance) {
+      WorkflowStore.instance = new WorkflowStore();
+    }
+    return WorkflowStore.instance;
+  }
+
+  // Crée un nouvel état
+  createState(searchId: string): WorkflowState {
+    const state: WorkflowState = {
+      searchId,
+      lastStep: null,
+      lastStepTime: null
+    };
+    this.states.set(searchId, state);
+    return state;
+  }
+
+  // Récupère un état
+  getState(searchId: string): WorkflowState | undefined {
+    const state = this.states.get(searchId);
+    
+    // Vérifie si l'état a expiré
+    if (state && state.lastStepTime && (Date.now() - state.lastStepTime > this.TTL)) {
+      this.states.delete(searchId);
+      return undefined;
+    }
+    
+    return state;
+  }
+
+  // Met à jour un état
+  updateState(searchId: string, updates: Partial<WorkflowState>): WorkflowState {
+    let state = this.getState(searchId);
+    
+    if (!state) {
+      state = this.createState(searchId);
+    }
+    
+    const updatedState = { ...state, ...updates };
+    this.states.set(searchId, updatedState);
+    
+    return updatedState;
+  }
+
+  // Supprime un état
+  deleteState(searchId: string): void {
+    this.states.delete(searchId);
+  }
+
+  // Nettoyage périodique des états expirés
+  private cleanupInterval(): void {
+    setInterval(() => {
+      const now = Date.now();
+      for (const [searchId, state] of this.states.entries()) {
+        if (state.lastStepTime && (now - state.lastStepTime > this.TTL)) {
+          this.states.delete(searchId);
+        }
+      }
+    }, 5 * 60 * 1000); // Toutes les 5 minutes
+  }
+}

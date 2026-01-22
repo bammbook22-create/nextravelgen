@@ -1,0 +1,74 @@
+export interface HBAvailabilityRequest {
+  checkIn: string;  // "YYYY-MM-DD"
+  checkOut: string; // "YYYY-MM-DD"
+  occupancies: Array<{
+    rooms: number;
+    adults: number;
+    children?: number;
+    paxes?: Array<{
+      type: "AD" | "CH";
+      age?: number;
+    }>;
+  }>;
+  hotels?: {
+    hotel: string[];
+  };
+  destination?: {
+    code: string;
+  };
+  sourceMarket?: string;
+  [key: string]: unknown; // 👉 tolère futurs champs
+}
+
+export interface HBAvailabilityResponse {
+  hotels: {
+    hotels: Array<{
+      code: string;
+      name: string;
+      categoryCode: string;
+      categoryName: string;
+      destinationCode: string;
+      destinationName: string;
+      zoneCode: string;
+      zoneName: string;
+      latitude: string;
+      longitude: string;
+      rooms: Array<{
+        code: string;
+        name: string;
+        rates: Array<{
+          rateKey: string;
+          rateType: "BOOKABLE" | "RECHECK";
+          net: string;
+          sellingRate: string;
+          hotelMandatory?: boolean;
+          allotment?: number;
+          rateCommentsId?: string;
+          paymentType: "AT_WEB" | "AT_HOTEL";
+          packaging?: boolean;
+          boardCode: string;
+          boardName?: string;
+          cancellationPolicies?: CancellationPolicy[];
+          taxes?: Tax[];
+          rooms?: number;
+          adults?: number;
+          children?: number;
+          promotion?: boolean;
+        }>;
+      }>;
+    }>;
+  };
+}
+
+interface CancellationPolicy {
+  amount: string;
+  from: string;
+}
+
+interface Tax {
+  included: boolean;
+  amount: string;
+  currency: string;
+  clientAmount: string;
+  clientCurrency: string;
+}

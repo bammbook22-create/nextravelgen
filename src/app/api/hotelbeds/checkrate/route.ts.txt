@@ -1,0 +1,68 @@
+/** 
+ * Route API Next.js - CheckRate Hotelbeds
+ * 
+ * POST /api/hotelbeds/checkrate
+ * 
+ * Body: { rooms: [{ rateKey: string }] }
+ * Headers: X-Search-Id (obligatoire)
+ * Response: { success: boolean, data: HBCheckRateResponse, searchId: string }
+ */
+
+import { NextRequest, NextResponse } from 'next/server';
+import { checkRateService } from '@/lib/hotelbeds/services/checkRateService';
+import { HBCheckRateRequest } from '@/lib/hotelbeds/types/checkRate';
+
+export async function POST(request: NextRequest) {
+  try {
+    // Vérification du searchId (obligatoire)
+    const searchId = request.headers.get('X-Search-Id');
+    if (!searchId) {
+      return NextResponse.json({
+        success: false,
+        error: 'X-Search-Id header is required'
+      }, { status: 400 });
+    }
+
+    // Récupération du body
+    const body = await request.json() as HBCheckRateRequest;
+    
+    // Récupération du rateType depuis l'header (optionnel)
+    const rateType = request.headers.get('X-Rate-Type') as 'BOOKABLE' | 'RECHECK' | undefined;
+
+    // Appel du service
+    const result = await checkRateService.checkRates(body, searchId, rateType);
+
+    // Réponse
+    return NextResponse.json({
+      success: true,
+      data: result.data,
+      searchId: result.searchId
+    }, {
+      status: 200,
+      headers: {
+        'X-Search-Id': result.searchId
+      }
+    });
+
+  } catch (error: any) {
+    console.error('CheckRate API Error:', error);
+
+    return NextResponse.json({
+      success: false,
+      error: error.message || 'Internal server error'
+    }, {
+      status: error.message.includes('Workflow violation') ? 400 : 
+              error.message.includes('Invalid request') ? 400 : 500
+    });
+  }
+}
+
+export async function GET() {
+  return NextResponse.json({
+    message: 'Use POST method for checkrate',
+    endpoint: '/api/hotelbeds/checkrate',
+    method: 'POST',
+    required_headers: ['X-Search-Id'],
+    required_body: ['rooms[0].rateKey']
+  }, { status: 200 });
+}
